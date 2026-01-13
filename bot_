@@ -1,0 +1,754 @@
+"""
+Flash USDT Support Bot
+A Telegram bot for handling Flash USDT support inquiries and ticket submissions
+"""
+
+import os
+import logging
+from datetime import datetime
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardRemove
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    CallbackQueryHandler,
+    MessageHandler,
+    ConversationHandler,
+    ContextTypes,
+    filters,
+)
+
+# Enable logging
+logging.basicConfig(
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    level=logging.INFO
+)
+logger = logging.getLogger(__name__)
+
+# Conversation states
+(
+    TICKET_TYPE,
+    BLOCKCHAIN,
+    TXID,
+    WALLET_ADDRESS,
+    AMOUNT,
+    SCREENSHOT,
+) = range(6)
+
+# Callback data constants
+MAIN_MENU = "main_menu"
+WHAT_IS_FLASH = "what_is_flash"
+HOW_IT_WORKS = "how_it_works"
+LEGAL_POLICY = "legal_policy"
+SUPPORT_MENU = "support_menu"
+DEPOSIT_NOT_RECEIVED = "deposit_not_received"
+DURATION_EXPIRY = "duration_expiry"
+USER_RESPONSIBILITY = "user_responsibility"
+
+
+class FlashUSDTBot:
+    """Main bot class handling all functionality"""
+    
+    def __init__(self):
+        self.admin_chat_id = os.getenv('ADMIN_CHAT_ID', '')  # Set admin chat ID
+        self.ticket_counter = 1000  # Starting ticket number
+    
+    async def start(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Send welcome message with main menu"""
+        # Log user info for debugging
+        user = update.effective_user
+        logger.info(f"User started bot - ID: {user.id}, Username: {user.username}, Name: {user.first_name}")
+        await self.show_main_menu(update, context)
+    
+    async def show_main_menu(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Display the main menu"""
+        keyboard = [
+            [InlineKeyboardButton("📌 What is Flash USDT? ", callback_data=WHAT_IS_FLASH)],
+            [InlineKeyboardButton("📖 How It Works", callback_data=HOW_IT_WORKS)],
+            [InlineKeyboardButton("⚖️ Legal & Policy", callback_data=LEGAL_POLICY)],
+            [InlineKeyboardButton("🆘 Support / Submit Ticket", callback_data=SUPPORT_MENU)],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        message_text = (
+            "👋 <b>Welcome to Flash USDT Support Bot</b>\n\n"
+            "Please select an option to continue."
+        )
+        
+        if update.callback_query:
+            await update. callback_query.edit_message_text(
+                text=message_text,
+                reply_markup=reply_markup,
+                parse_mode='HTML'
+            )
+        else:
+            await update.message.reply_text(
+                text=message_text,
+                reply_markup=reply_markup,
+                parse_mode='HTML'
+            )
+    
+    async def what_is_flash(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Show information about Flash USDT"""
+        query = update.callback_query
+        await query.answer()
+        
+        keyboard = [
+            [InlineKeyboardButton("📖 How Flash USDT works", callback_data=HOW_IT_WORKS)],
+            [InlineKeyboardButton("🔙 Back to main menu", callback_data=MAIN_MENU)],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        text = (
+            "📌 <b>What is Flash USDT?</b>\n\n"
+            "Flash USDT is a temporary balance display used for testing, "
+            "demonstration, or educational purposes.\n\n"
+            "⚠️ <b>Important:</b>\n"
+            "• It is <u>not</u> a real blockchain asset\n"
+            "• Cannot be withdrawn or traded\n"
+            "• Used for demonstration purposes only"
+        )
+        
+        await query.edit_message_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+    
+    async def how_it_works(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Explain how Flash USDT works"""
+        query = update.callback_query
+        await query.answer()
+        
+        keyboard = [
+            [InlineKeyboardButton("⏳ Duration & expiry", callback_data=DURATION_EXPIRY)],
+            [InlineKeyboardButton("🔙 Back", callback_data=MAIN_MENU)],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        text = (
+            "📖 <b>How Flash USDT Works</b>\n\n"
+            "Flash USDT may appear in a wallet interface for a limited duration.\n"
+            "Since it is not recorded on-chain, it expires automatically.\n\n"
+            "<b>Steps: </b>\n"
+            "1️⃣ Temporary balance appears\n"
+            "2️⃣ No blockchain confirmation\n"
+            "3️⃣ Balance expires after set time"
+        )
+        
+        await query.edit_message_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+    
+    async def duration_expiry(self, update:  Update, context: ContextTypes. DEFAULT_TYPE) -> None:
+        """Show duration and expiry information"""
+        query = update.callback_query
+        await query.answer()
+        
+        keyboard = [
+            [InlineKeyboardButton("🔙 Back", callback_data=HOW_IT_WORKS)],
+            [InlineKeyboardButton("🏠 Main Menu", callback_data=MAIN_MENU)],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        text = (
+            "⏳ <b>Duration & Expiry</b>\n\n"
+            "Flash USDT typically has the following characteristics:\n\n"
+            "• <b>Display Duration:</b> 24-72 hours (varies by implementation)\n"
+            "• <b>Blockchain Status:</b> Not recorded on-chain\n"
+            "• <b>After Expiry:</b> Balance automatically disappears\n\n"
+            "⚠️ This is <u>not real cryptocurrency</u> and cannot be used for actual transactions."
+        )
+        
+        await query.edit_message_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+    
+    async def legal_policy(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Show legal and policy information"""
+        query = update.callback_query
+        await query.answer()
+        
+        keyboard = [
+            [InlineKeyboardButton("⚖️ User responsibility", callback_data=USER_RESPONSIBILITY)],
+            [InlineKeyboardButton("🔙 Back to menu", callback_data=MAIN_MENU)],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        text = (
+            "⚖️ <b>Legal & Policy</b>\n\n"
+            "<b>Q: Is Flash USDT allowed?</b>\n\n"
+            "Flash USDT may be used for:\n"
+            "✅ Educational purposes\n"
+            "✅ UI testing\n"
+            "✅ Demonstration purposes\n\n"
+            "⛔ <b>Strictly Prohibited:</b>\n"
+            "• Misuse or misrepresentation\n"
+            "• Fraudulent activities\n"
+            "• Misleading others about its nature"
+        )
+        
+        await query.edit_message_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+    
+    async def user_responsibility(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Show user responsibility information"""
+        query = update.callback_query
+        await query.answer()
+        
+        keyboard = [
+            [InlineKeyboardButton("🔙 Back", callback_data=LEGAL_POLICY)],
+            [InlineKeyboardButton("🏠 Main Menu", callback_data=MAIN_MENU)],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        text = (
+            "⚖️ <b>User Responsibility</b>\n\n"
+            "By using Flash USDT services, you acknowledge:\n\n"
+            "1️⃣ Flash USDT is NOT real cryptocurrency\n"
+            "2️⃣ You will not misrepresent it as real USDT\n"
+            "3️⃣ You understand the legal implications\n"
+            "4️⃣ You are solely responsible for your usage\n\n"
+            "⚠️ <b>Violation of these terms may result in:</b>\n"
+            "• Account suspension\n"
+            "• Legal action\n"
+            "• Permanent ban from services"
+        )
+        
+        await query.edit_message_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+    
+    async def support_menu(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Show support menu options"""
+        query = update.callback_query
+        await query.answer()
+        
+        keyboard = [
+            [InlineKeyboardButton("💰 Deposit Made – Token Not Received", callback_data=DEPOSIT_NOT_RECEIVED)],
+            [InlineKeyboardButton(" Back to Menu", callback_data=MAIN_MENU)],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        text = (
+            "🆘 <b>Support & Ticket Submission</b>\n\n"
+            "Please choose the type of support you need:"
+        )
+        
+        await query.edit_message_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+    
+    # Conversation handlers for deposit ticket
+    async def start_deposit_ticket(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+        """Start the deposit ticket submission process"""
+        query = update. callback_query
+        await query. answer()
+        
+        keyboard = [
+            [InlineKeyboardButton("TRC20", callback_data="TRC20")],
+            [InlineKeyboardButton("BEP20", callback_data="BEP20")],
+            [InlineKeyboardButton("ERC20", callback_data="ERC20")],
+            [InlineKeyboardButton("❌ Cancel", callback_data="cancel_ticket")],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        text = (
+            "💰 <b>Deposit Not Received - Ticket Submission</b>\n\n"
+            "If you deposited on the platform and did not receive Flash USDT, "
+            "please provide the required details step by step.\n\n"
+            "<b>Step 1/5:  Select Blockchain</b>\n"
+            "Please select the blockchain used for your deposit:"
+        )
+        
+        await query.edit_message_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+        
+        # Initialize ticket data
+        context.user_data['ticket'] = {
+            'type': 'deposit_not_received',
+            'user_id': update.effective_user.id,
+            'username': update.effective_user.username,
+            'started_at': datetime.now().isoformat()
+        }
+        
+        return BLOCKCHAIN
+    
+    async def receive_blockchain(self, update: Update, context:  ContextTypes.DEFAULT_TYPE) -> int:
+        """Receive blockchain selection"""
+        query = update.callback_query
+        await query.answer()
+        
+        if query.data == "cancel_ticket":
+            return await self.cancel_ticket(update, context)
+        
+        context.user_data['ticket']['blockchain'] = query.data
+        
+        keyboard = [
+            [InlineKeyboardButton("❌ Cancel", callback_data="cancel_ticket")],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        text = (
+            f"✅ Blockchain:  <code>{query.data}</code>\n\n"
+            "<b>Step 2/5: Transaction Hash</b>\n\n"
+            "Please enter your transaction hash (TXID):\n"
+            "Example: 0x1234... abcd or similar format"
+        )
+        
+        await query.edit_message_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+        
+        return TXID
+    
+    async def receive_txid(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+        """Receive transaction hash"""
+        txid = update.message.text. strip()
+        
+        # Basic validation
+        if len(txid) < 20:
+            await update.message. reply_text(
+                "❌ Invalid transaction hash. Please enter a valid TXID.\n"
+                "It should be a long alphanumeric string."
+            )
+            return TXID
+        
+        context.user_data['ticket']['txid'] = txid
+        
+        text = (
+            f"✅ Transaction Hash: <code>{txid}</code>\n\n"
+            "<b>Step 3/5: Wallet Address</b>\n\n"
+            "Please enter your sender wallet address:"
+        )
+        
+        keyboard = [
+            [InlineKeyboardButton("❌ Cancel", callback_data="cancel_ticket")],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        await update.message.reply_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+        
+        return WALLET_ADDRESS
+    
+    async def receive_wallet(self, update: Update, context:  ContextTypes.DEFAULT_TYPE) -> int:
+        """Receive wallet address"""
+        wallet = update.message.text.strip()
+        
+        # Basic validation
+        if len(wallet) < 20:
+            await update.message.reply_text(
+                "❌ Invalid wallet address. Please enter a valid address."
+            )
+            return WALLET_ADDRESS
+        
+        context. user_data['ticket']['wallet_address'] = wallet
+        
+        text = (
+            f"✅ Wallet Address: <code>{wallet}</code>\n\n"
+            "<b>Step 4/5: Amount Sent</b>\n\n"
+            "Please enter the amount of USDT sent:\n"
+            "Example:  100 or 100.50"
+        )
+        
+        keyboard = [
+            [InlineKeyboardButton("❌ Cancel", callback_data="cancel_ticket")],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        await update.message.reply_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+        
+        return AMOUNT
+    
+    async def receive_amount(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+        """Receive amount"""
+        amount_text = update.message.text.strip()
+        
+        try:
+            amount = float(amount_text)
+            if amount <= 0:
+                raise ValueError()
+        except ValueError:
+            await update.message.reply_text(
+                "❌ Invalid amount. Please enter a valid number.\n"
+                "Example: 100 or 100.50"
+            )
+            return AMOUNT
+        
+        context.user_data['ticket']['amount'] = amount
+        
+        text = (
+            f"✅ Amount:  <code>{amount} USDT</code>\n\n"
+            "<b>Step 5/5: Screenshot (Optional)</b>\n\n"
+            "Please upload a screenshot of:\n"
+            "• Transaction confirmation OR\n"
+            "• Wallet transfer details\n\n"
+            "Or skip to submit the ticket."
+        )
+        
+        keyboard = [
+            [InlineKeyboardButton("⏭️ Skip Screenshot", callback_data="skip_screenshot")],
+            [InlineKeyboardButton("❌ Cancel", callback_data="cancel_ticket")],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        await update.message. reply_text(
+            text=text,
+            reply_markup=reply_markup,
+            parse_mode='HTML'
+        )
+        
+        return SCREENSHOT
+    
+    async def receive_screenshot(self, update: Update, context:  ContextTypes.DEFAULT_TYPE) -> int:
+        """Receive screenshot"""
+        if update.message.photo:
+            photo = update.message.photo[-1]  # Get highest resolution
+            context.user_data['ticket']['screenshot'] = photo.file_id
+            await update.message.reply_text("✅ Screenshot received!")
+        
+        return await self.finalize_ticket(update, context)
+    
+    async def skip_screenshot(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+        """Skip screenshot step"""
+        query = update.callback_query
+        await query.answer()
+        
+        context.user_data['ticket']['screenshot'] = None
+        
+        return await self.finalize_ticket(update, context)
+    
+    async def finalize_ticket(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+        """Finalize and submit the ticket"""
+        ticket = context.user_data['ticket']
+        
+        # Generate ticket ID
+        self.ticket_counter += 1
+        ticket_id = f"TKT-{self.ticket_counter}"
+        ticket['ticket_id'] = ticket_id
+        ticket['submitted_at'] = datetime.now().isoformat()
+        
+        # Create summary
+        summary = (
+            "✅ <b>Ticket Submitted Successfully!</b>\n\n"
+            f"🎫 <b>Ticket ID:</b> <code>{ticket_id}</code>\n\n"
+            "<b>📋 Summary:</b>\n"
+            f"• Blockchain: {ticket['blockchain']}\n"
+            f"• TXID: <code>{ticket['txid'][: 20]}...</code>\n"
+            f"• Wallet: <code>{ticket['wallet_address'][:15]}...</code>\n"
+            f"• Amount: {ticket['amount']} USDT\n"
+            f"• Screenshot: {'✅ Provided' if ticket. get('screenshot') else '❌ Not provided'}\n\n"
+            "Our team will review the details and respond as soon as possible.\n"
+            "⏳ Expected response time: 24-72 hours"
+        )
+        
+        keyboard = [
+            [InlineKeyboardButton("🏠 Main Menu", callback_data=MAIN_MENU)],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        # Send to user
+        if update.callback_query: 
+            await update.callback_query.message.reply_text(
+                text=summary,
+                reply_markup=reply_markup,
+                parse_mode='HTML'
+            )
+        else:
+            await update.message.reply_text(
+                text=summary,
+                reply_markup=reply_markup,
+                parse_mode='HTML'
+            )
+        
+        # Send to admin
+        await self.send_ticket_to_admin(context, ticket)
+        
+        # Clear ticket data
+        context.user_data.clear()
+        
+        return ConversationHandler.END
+    
+    async def send_ticket_to_admin(self, context: ContextTypes.DEFAULT_TYPE, ticket: dict) -> None:
+        """Send ticket details to admin"""
+        if not self.admin_chat_id:
+            logger.warning("Admin chat ID not configured - ticket will not be sent to admin")
+            return
+        
+        logger.info(f"Attempting to send ticket to admin: {self.admin_chat_id}")
+        
+        admin_message = (
+            "🎫 <b>NEW SUPPORT TICKET</b>\n\n"
+            f"<b>Ticket ID:</b> {ticket['ticket_id']}\n"
+            f"<b>Type:</b> Deposit Not Received\n"
+            f"<b>User:</b> @{ticket. get('username', 'N/A')} (ID: {ticket['user_id']})\n\n"
+            "<b>Details:</b>\n"
+            f"• Blockchain:  {ticket['blockchain']}\n"
+            f"• TXID: <code>{ticket['txid']}</code>\n"
+            f"• Wallet: <code>{ticket['wallet_address']}</code>\n"
+            f"• Amount: {ticket['amount']} USDT\n"
+            f"• Submitted: {ticket['submitted_at']}\n"
+        )
+        
+        try:
+            await context.bot.send_message(
+                chat_id=self.admin_chat_id,
+                text=admin_message,
+                parse_mode='HTML'
+            )
+            logger.info(f"Ticket sent successfully to admin: {self.admin_chat_id}")
+            
+            # Send screenshot if provided
+            if ticket.get('screenshot'):
+                await context.bot.send_photo(
+                    chat_id=self.admin_chat_id,
+                    photo=ticket['screenshot'],
+                    caption=f"Screenshot for ticket {ticket['ticket_id']}"
+                )
+                logger.info("Screenshot sent to admin")
+        except Exception as e:
+            logger.error(f"Failed to send ticket to admin: {e}")
+    
+    async def cancel_ticket(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+        """Cancel ticket submission"""
+        query = update.callback_query
+        await query.answer()
+        
+        context.user_data. clear()
+        
+        keyboard = [
+            [InlineKeyboardButton("🏠 Main Menu", callback_data=MAIN_MENU)],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        await query.edit_message_text(
+            text="❌ Ticket submission cancelled.",
+            reply_markup=reply_markup
+        )
+        
+        return ConversationHandler.END
+    
+    async def forward_user_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Forward user messages to admin"""
+        if not self.admin_chat_id:
+            logger.warning("Admin chat ID not configured - cannot forward user message")
+            return
+        
+        user = update.effective_user
+        message_text = update.message.text
+        
+        # Don't forward if message is from admin
+        if str(user.id) == str(self.admin_chat_id):
+            return
+        
+        logger.info(f"Forwarding message from user {user.id} to admin")
+        
+        admin_notification = (
+            f"💬 <b>New Message from User</b>\n\n"
+            f"<b>From:</b> @{user.username or 'N/A'} (ID: <code>{user.id}</code>)\n"
+            f"<b>Name:</b> {user.first_name} {user.last_name or ''}\n\n"
+            f"<b>Message:</b>\n{message_text}\n\n"
+            f"<i>Reply with:</i> <code>/reply {user.id} your message here</code>"
+        )
+        
+        try:
+            await context.bot.send_message(
+                chat_id=self.admin_chat_id,
+                text=admin_notification,
+                parse_mode='HTML'
+            )
+            logger.info("User message forwarded to admin successfully")
+            
+            # Send confirmation to user
+            await update.message.reply_text(
+                "✅ Your message has been sent to our support team.\n"
+                "We'll respond as soon as possible.\n\n"
+                "⏳ Expected response time: 12-24 hours\n\n"
+                "Use /start to access the main menu."
+            )
+        except Exception as e:
+            logger.error(f"Failed to forward message to admin: {e}")
+    
+    async def reply_to_user(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Admin command to reply to a user"""
+        user = update.effective_user
+        
+        # Check if message is from admin
+        if str(user.id) != str(self.admin_chat_id):
+            await update.message.reply_text("❌ This command is only available to admins.")
+            return
+        
+        # Parse command: /reply <user_id> <message>
+        text = update.message.text
+        parts = text.split(maxsplit=2)
+        
+        if len(parts) < 3:
+            await update.message.reply_text(
+                "❌ <b>Invalid format</b>\n\n"
+                "Usage: <code>/reply &lt;user_id&gt; your message here</code>\n\n"
+                "Example: <code>/reply 123456789 Thank you for contacting us!</code>",
+                parse_mode='HTML'
+            )
+            return
+        
+        try:
+            target_user_id = int(parts[1])
+            reply_message = parts[2]
+        except ValueError:
+            await update.message.reply_text(
+                "❌ Invalid user ID. Please use a numeric user ID.\n\n"
+                "Example: <code>/reply 123456789 your message</code>",
+                parse_mode='HTML'
+            )
+            return
+        
+        logger.info(f"Admin replying to user {target_user_id}")
+        
+        try:
+            await context.bot.send_message(
+                chat_id=target_user_id,
+                text=f"📩 <b>Support Team Response:</b>\n\n{reply_message}\n\n"
+                     f"<i>You can reply to this message and we'll receive it.</i>",
+                parse_mode='HTML'
+            )
+            
+            await update.message.reply_text(
+                f"✅ <b>Message sent successfully!</b>\n\n"
+                f"<b>To:</b> User ID <code>{target_user_id}</code>\n"
+                f"<b>Message:</b> {reply_message[:100]}{'...' if len(reply_message) > 100 else ''}",
+                parse_mode='HTML'
+            )
+            logger.info(f"Reply sent successfully to user {target_user_id}")
+        except Exception as e:
+            await update.message.reply_text(
+                f"❌ <b>Failed to send message</b>\n\n"
+                f"Error: {str(e)}\n\n"
+                f"The user may have blocked the bot or the user ID is invalid.",
+                parse_mode='HTML'
+            )
+            logger.error(f"Failed to send reply to user {target_user_id}: {e}")
+    
+    async def button_handler(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Handle all button callbacks"""
+        query = update.callback_query
+        
+        handlers = {
+            MAIN_MENU: self.show_main_menu,
+            WHAT_IS_FLASH: self.what_is_flash,
+            HOW_IT_WORKS: self.how_it_works,
+            LEGAL_POLICY: self.legal_policy,
+            SUPPORT_MENU: self.support_menu,
+            DURATION_EXPIRY: self.duration_expiry,
+            USER_RESPONSIBILITY: self.user_responsibility,
+        }
+        
+        handler = handlers.get(query.data)
+        if handler:
+            await handler(update, context)
+
+
+def main():
+    """Start the bot"""
+    # Get bot token from environment variable
+    token = os.getenv('TELEGRAM_BOT_TOKEN')
+    if not token:
+        logger.error("TELEGRAM_BOT_TOKEN environment variable not set!")
+        return
+    
+    # Create bot instance
+    bot = FlashUSDTBot()
+    
+    # Create application
+    application = Application.builder().token(token).build()
+    
+    # Add command handlers
+    application.add_handler(CommandHandler("start", bot.start))
+    
+    # Add a command to show chat ID
+    async def get_my_id(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        user = update.effective_user
+        await update.message.reply_text(
+            f"Your Telegram Info:\n\n"
+            f"Chat ID: <code>{user.id}</code>\n"
+            f"Username: @{user.username or 'Not set'}\n"
+            f"Name: {user.first_name} {user.last_name or ''}",
+            parse_mode='HTML'
+        )
+    
+    application.add_handler(CommandHandler("myid", get_my_id))
+    application.add_handler(CommandHandler("reply", bot.reply_to_user))
+    
+    # Conversation handler for deposit ticket
+    deposit_conv_handler = ConversationHandler(
+        entry_points=[
+            CallbackQueryHandler(bot.start_deposit_ticket, pattern=f"^{DEPOSIT_NOT_RECEIVED}$")
+        ],
+        states={
+            BLOCKCHAIN:  [
+                CallbackQueryHandler(bot.receive_blockchain, pattern="^(TRC20|BEP20|ERC20|cancel_ticket)$")
+            ],
+            TXID: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, bot.receive_txid),
+                CallbackQueryHandler(bot.cancel_ticket, pattern="^cancel_ticket$")
+            ],
+            WALLET_ADDRESS: [
+                MessageHandler(filters.TEXT & ~filters. COMMAND, bot.receive_wallet),
+                CallbackQueryHandler(bot.cancel_ticket, pattern="^cancel_ticket$")
+            ],
+            AMOUNT: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, bot.receive_amount),
+                CallbackQueryHandler(bot.cancel_ticket, pattern="^cancel_ticket$")
+            ],
+            SCREENSHOT: [
+                MessageHandler(filters.PHOTO, bot.receive_screenshot),
+                CallbackQueryHandler(bot.skip_screenshot, pattern="^skip_screenshot$"),
+                CallbackQueryHandler(bot.cancel_ticket, pattern="^cancel_ticket$")
+            ],
+        },
+        fallbacks=[
+            CallbackQueryHandler(bot.cancel_ticket, pattern="^cancel_ticket$")
+        ],
+    )
+    
+    application.add_handler(deposit_conv_handler)
+    
+    # Add callback query handler for buttons
+    application.add_handler(CallbackQueryHandler(bot.button_handler))
+    
+    # Add message handler for forwarding user messages to admin (must be last)
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, bot.forward_user_message))
+    
+    # Start the bot
+    logger.info("Bot started successfully!")
+    application.run_polling(allowed_updates=Update.ALL_TYPES)
+
+
+if __name__ == '__main__':
+    main()
